@@ -261,4 +261,21 @@ navSync(false);
   document.addEventListener("touchcancel", () => { hide(); on = track = false; dx = 0; }, { passive: true });
 })();
 
-
+/* Offline: app khulne ke 6 second baad, peeche se saari badi images aur videos save hoti hain (kul taqreeban 9 MB, ek hi dafa). Internet na ho to ye dobara try hota hai. */
+(function(){
+  if (!("caches" in window) || !("serviceWorker" in navigator)) return;
+  const CACHE = "uzair-20261216";
+  const urls = () => PRODUCTS.flatMap(p => [p.full, p.video]).filter(Boolean);
+  async function run(){
+    await navigator.serviceWorker.ready;
+    const c = await caches.open(CACHE), todo = [];
+    for (const u of urls()) if (!(await c.match(u))) todo.push(u);
+    if (!todo.length) return;
+    let i = 0;
+    const worker = async () => { while (i < todo.length){ const u = todo[i++]; try { const r = await fetch(u); if (r.ok && r.status === 200) await c.put(u, r); } catch (e) {} } };
+    await Promise.all([worker(), worker(), worker()]);
+    const left = (await Promise.all(urls().map(u => c.match(u)))).filter(x => !x).length;
+    if (!left) localStorage.setItem("uzOff", "1"); /* chupke se save hota hai, koi message nahi aata */
+  }
+  addEventListener("load", () => setTimeout(() => { if (navigator.onLine && !(navigator.connection && navigator.connection.saveData)) run().catch(() => {}); }, 6000));
+})();
